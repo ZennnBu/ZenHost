@@ -13,11 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Extract project bundle
-        run: unzip -o zenhost-main.zip -d app
+      - name: Extract uploaded project archive
+        run: |
+          unzip -o zenhost-main.zip -d app
+          unzip -o app/ZenHost-main/zenhost-main.zip -d app/project
       - name: Install and test
-        working-directory: app
+        working-directory: app/project
         run: npm test
       - name: Check syntax
-        working-directory: app
+        working-directory: app/project
         run: node --check server.js
