@@ -1,0 +1,64 @@
+name: Publish ZenHost website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ZenHost-Working.zip'
+      - '.github/workflows/publish-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract website bundle
+        run: |
+          set -euo pipefail
+          test -f ZenHost-Working.zip || { echo "::error::ZenHost-Working.zip was not found in the repository root."; exit 1; }
+          mkdir extracted
+          unzip -q ZenHost-Working.zip -d extracted
+          INDEX_FILE="$(find extracted -type f -name index.html -not -path '*/node_modules/*' -not -path '*/.git/*' -print -quit)"
+          if [ -z "$INDEX_FILE" ]; then
+            echo "::error::No index.html was found inside ZenHost-Working.zip. The ZIP must contain the built static website."
+            echo "Archive contents:"
+            find extracted -maxdepth 4 -type f | head -100
+            exit 1
+          fi
+          SITE_DIR="$(dirname "$INDEX_FILE")"
+          mkdir -p _site
+          cp -a "$SITE_DIR"/. _site/
+          echo "Publishing website files from: $SITE_DIR"
+          echo "Published files:"
+          find _site -maxdepth 2 -type f | head -50
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
